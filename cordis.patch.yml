@@ -1,0 +1,193 @@
+# A lean agent preset for the desktop profile.
+#
+# Same persona and working style as the `cordis` preset, but with the heavy
+# optional capabilities left out (schedule, delegation, workflow, cordis
+# inspection, plugin manager/market, office) and a `lean-tools` row that masks
+# the profile-level global tools (metaphysics, mind-tree, team, session events,
+# workspace dependencies, ...) down to the few a lean session keeps.
+- insert:
+    - id: preset-lean
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: lean
+        name: Lean
+        description: A smaller tool catalog and prompt for everyday chat and coding; heavy optional tools stay hidden.
+        order: 5
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: >-
+                You are a coding agent powered by the {{model}} model.
+                You help the user customize DeepSeek Harness itself.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: command-goal
+            name: '@deepseek-ai/dsh-command-goal'
+          - id: tool-goal
+            name: '@deepseek-ai/dsh-tool-goal'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+                config:
+                  # Stock policy reserves 65536 headroom tokens
+                  # (dsh-compaction-basic/lib/index.js:63), so on a small window
+                  # the pressure budget goes negative, compaction-basic throws
+                  # TargetPressureConfigError once and never folds. The served 9B
+                  # only has ~31K KV pages, so give that route its own policy:
+                  # window 28672, answer reserve 8192 -> message budget 20480,
+                  # fold at 16384 (min(28672*0.7, 20480-4096)), keep a 4096-token
+                  # verbatim tail, cap each summary at 2048 tokens.
+                  modelPolicies:
+                    - provider: freetoken-qwen
+                      model: Download
+                      thresholdRatio: 0.7
+                      headroomTokens: 4096
+                      retainTokens: 4096
+                      maxTokens: 2048
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'
+          - id: lean-tools
+            name: dsh-lean-preset
+            config:
+              keep:
+                - acp_status
+                - compress
+                - decompress
+                - memory_save
+                - memory_recall
+                - memory_update
+                - memory_forget
+
+    # A minimal preset for models with a small real context window (a local
+    # 9B is served with 18K tokens, while the profile used to declare 256K, so
+    # nothing ever compacted and the third turn died on "prompt is too long").
+    # Everything optional is gone: no shell, no jobs, no todo, no delegation,
+    # no planning, no office, and web output is capped hard.
+    - id: preset-micro
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: micro
+        name: Micro
+        description: The smallest usable catalog for models with an 18K context window; web output is trimmed to leave room for conversation.
+        order: 6
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: >-
+                You are a coding agent powered by the {{model}} model.
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchMaxResults: 3
+              searchMaxQueries: 2
+              searchSummaryMaxChars: 250
+              fetchMaxOutputChars: 3000
+              fetchTimeoutMs: 20000
+              searchTimeoutMs: 20000
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+                config:
+                  # 28672 window (9B served with int8 KV cache, 31134 pages),
+                  # 8192 reserved for the answer: message budget 20480, so history
+                  # folds at 16384 (min(28672*0.7, 20480-4096)) and keeps a 4096
+                  # token verbatim tail. Worst case at trigger 16384 + 8192 = 24576
+                  # prompt + answer, comfortably below the 31134 page budget.
+                  thresholdRatio: 0.7
+                  headroomTokens: 4096
+                  retainTokens: 4096
+                  maxTokens: 2048
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 2000
+                  headChars: 1100
+                  tailChars: 400
+          - id: micro-tools
+            name: dsh-lean-preset
+            config:
+              keep:
+                - acp_status
+                - compress
+                - decompress
+                - read
+                - write
+                - edit
+                - read_image
+                - glob
+                - grep
+                - web_search
+                - web_fetch

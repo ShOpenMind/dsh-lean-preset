@@ -1,0 +1,37 @@
+{
+  "name": "dsh-lean-preset",
+  "version": "0.1.1",
+  "private": true,
+  "description": "A lean agent preset for DeepSeek Harness: a small core tool set plus a mask that hides the heavy globally installed plugin tools, cutting the per-request prompt by more than half.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShOpenMind/dsh-lean-preset.git"
+  },
+  "homepage": "https://github.com/ShOpenMind/dsh-lean-preset#readme",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "test/e2e.mjs",
+    "test/legacy-index-0.1.0.js",
+    "cordis.patch.yml"
+  ],
+  "scripts": {
+    "test": "node test/e2e.mjs"
+  },
+  "engines": {
+    "dsh": "^0.4.0-rc.1",
+    "node": ">=22"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
